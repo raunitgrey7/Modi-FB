@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drift</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background: #4ec0ca;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            background: #4ec0ca;
+            cursor: pointer;
+        }
+
+        #modeSelect {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: white;
+            z-index: 10;
+        }
+
+        #modeSelect h1 {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            text-shadow: 4px 4px 0 rgba(0,0,0,0.3);
+            letter-spacing: 0.1em;
+        }
+
+        #modeSelect p {
+            font-size: 1.2rem;
+            margin-bottom: 3rem;
+            opacity: 0.9;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .mode-btn {
+            background: rgba(255,255,255,0.15);
+            border: 3px solid white;
+            padding: 2rem 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            backdrop-filter: blur(10px);
+        }
+
+        .mode-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
+        }
+
+        .mode-btn h2 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 0 rgba(0,0,0,0.2);
+        }
+
+        .mode-btn .mode-subtitle {
+            font-size: 1rem;
+            opacity: 0.8;
+            margin-bottom: 0.8rem;
+        }
+
+        .mode-btn .mode-desc {
+            font-size: 0.85rem;
+            opacity: 0.7;
+            line-height: 1.4;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 600px) {
+            .mode-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            #modeSelect h1 {
+                font-size: 2.5rem;
+            }
+            .mode-btn h2 {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="modeSelect">
+        <h1>DRIFT</h1>
+        <p>Choose Your Mode</p>
+        <div class="mode-grid">
+            <div class="mode-btn" data-mode="easy">
+                <h2>FLOAT</h2>
+                <div class="mode-subtitle">Easy</div>
+                <div class="mode-desc">Gentle gravity, spacious gaps. Learn the flow.</div>
+            </div>
+            <div class="mode-btn" data-mode="normal">
+                <h2>DRIFT</h2>
+                <div class="mode-subtitle">Normal</div>
+                <div class="mode-desc">Balanced rhythm. The core experience.</div>
+            </div>
+            <div class="mode-btn" data-mode="hard">
+                <h2>RUSH</h2>
+                <div class="mode-subtitle">Hard</div>
+                <div class="mode-desc">Tight gaps, fast pace. Pure focus required.</div>
+            </div>
+            <div class="mode-btn" data-mode="insane">
+                <h2>STORM</h2>
+                <div class="mode-subtitle">Insane</div>
+                <div class="mode-desc">Extreme speed. Minimal margin. Good luck.</div>
+            </div>
+        </div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        // =====================================================
+        // GAME CONFIGURATION
+        // =====================================================
+
+        const MODE_CONFIG = {
+            easy: {
+                gravity: 0.85,
+                jumpForce: -9.5,
+                birdSize: 0.032,
+                wallSpeed: 3.2,
+                gapSize: 210,
+                wallSpacing: 280,
+                displayName: 'FLOAT'
+            },
+            normal: {
+                gravity: 1.1,
+                jumpForce: -11,
+                birdSize: 0.035,
+                wallSpeed: 4.2,
+                gapSize: 170,
+                wallSpacing: 240,
+                displayName: 'DRIFT'
+            },
+            hard: {
+                gravity: 1.35,
+                jumpForce: -12,
+                birdSize: 0.03,
+                wallSpeed: 5.5,
+                gapSize: 145,
+                wallSpacing: 220,
+                displayName: 'RUSH'
+            },
+            insane: {
+                gravity: 1.6,
+                jumpForce: -13,
+                birdSize: 0.028,
+                wallSpeed: 7.2,
+                gapSize: 125,
+                wallSpacing: 200,
+                displayName: 'STORM'
+            }
+        };
+
+        // =====================================================
+        // CANVAS SETUP
+        // =====================================================
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const modeSelectEl = document.getElementById('modeSelect');
+
+        let WIDTH, HEIGHT;
+
+        function resizeCanvas() {
+            WIDTH = window.innerWidth;
+            HEIGHT = window.innerHeight;
+            canvas.width = WIDTH;
+            canvas.height = HEIGHT;
+        }
+
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // =====================================================
+        // ASSET LOADING
+        // =====================================================
+
+        const assets = {
+            bird: new Image(),
+            wall1: new Image(),
+            wall2: new Image(),
+            clouds: new Image(),
+            bgm: new Audio(),
+            gameover: new Audio()
+        };
+
+        assets.bird.src = 'assets/bird.png';
+        assets.wall1.src = 'assets/wall1.png';
+        assets.wall2.src = 'assets/wall2.png';
+        assets.clouds.src = 'assets/clouds.png';
+        assets.bgm.src = 'assets/bgm.mp3';
+        assets.gameover.src = 'assets/gameover.mp3';
+
+        assets.bgm.loop = true;
+        assets.bgm.volume = 0.4;
+        assets.gameover.volume = 0.6;
+
+        let assetsLoaded = 0;
+        const totalAssets = 4;
+
+        function onAssetLoad() {
+            assetsLoaded++;
+        }
+
+        assets.bird.onload = onAssetLoad;
+        assets.wall1.onload = onAssetLoad;
+        assets.wall2.onload = onAssetLoad;
+        assets.clouds.onload = onAssetLoad;
+
+        // =====================================================
+        // GAME STATE
+        // =====================================================
+
+        let gameState = 'MODE_SELECT'; // MODE_SELECT, READY, PLAYING, DEAD
+        let selectedMode = null;
+        let config = null;
+
+        let bird = {
+            x: 0,
+            y: 0,
+            vy: 0,
+            rotation: 0,
+            size: 0
+        };
+
+        let walls = [];
+        let score = 0;
+        let highScores = {
+            easy: 0,
+            normal: 0,
+            hard: 0,
+            insane: 0
+        };
+
+        let bgOffset = 0;
+        let cameraShake = 0;
+        let slowMotion = 1;
+        let deathTimer = 0;
+        let scorePopScale = 0;
+
+        let lastTime = performance.now();
+        let audioStarted = false;
+
+        // =====================================================
+        // MODE SELECTION
+        // =====================================================
+
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedMode = btn.dataset.mode;
+                config = MODE_CONFIG[selectedMode];
+                modeSelectEl.classList.add('hidden');
+                initGame();
+            });
+        });
+
+        // =====================================================
+        // GAME INITIALIZATION
+        // =====================================================
+
+        function initGame() {
+            gameState = 'READY';
+            
+            const birdSizePixels = HEIGHT * config.birdSize;
+            bird = {
+                x: WIDTH * 0.25,
+                y: HEIGHT / 2,
+                vy: 0,
+                rotation: 0,
+                size: birdSizePixels
+            };
+
+            walls = [];
+            score = 0;
+            bgOffset = 0;
+            cameraShake = 0;
+            slowMotion = 1;
+            deathTimer = 0;
+            scorePopScale = 0;
+
+            spawnWall(WIDTH + 100);
+            spawnWall(WIDTH + 100 + config.wallSpacing);
+            spawnWall(WIDTH + 100 + config.wallSpacing * 2);
+        }
+
+        // =====================================================
+        // WALL MANAGEMENT
+        // =====================================================
+
+        function spawnWall(x) {
+            const minGapY = 100;
+            const maxGapY = HEIGHT - config.gapSize - 100;
+            const gapY = minGapY + Math.random() * (maxGapY - minGapY);
+
+            walls.push({
+                x: x,
+                gapY: gapY,
+                scored: false
+            });
+        }
+
+        // =====================================================
+        // INPUT HANDLING
+        // =====================================================
+
+        function handleJump() {
+            if (gameState === 'READY') {
+                gameState = 'PLAYING';
+                bird.vy = config.jumpForce;
+                
+                if (!audioStarted) {
+                    assets.bgm.play().catch(() => {});
+                    audioStarted = true;
+                }
+            } else if (gameState === 'PLAYING') {
+                bird.vy = config.jumpForce;
+            } else if (gameState === 'DEAD' && deathTimer > 1000) {
+                // Restart
+                assets.bgm.currentTime = 0;
+                assets.bgm.play().catch(() => {});
+                initGame();
+            }
+        }
+
+        canvas.addEventListener('click', handleJump);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleJump();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handleJump();
+            }
+        });
+
+        // =====================================================
+        // PHYSICS UPDATE
+        // =====================================================
+
+        function updatePhysics(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            // Apply gravity
+            bird.vy += config.gravity * dt;
+
+            // Cap terminal velocity
+            const maxFallSpeed = 15;
+            if (bird.vy > maxFallSpeed) bird.vy = maxFallSpeed;
+
+            // Update position
+            bird.y += bird.vy * dt;
+
+            // Update rotation based on velocity
+            const targetRotation = Math.min(Math.max(bird.vy * 3, -30), 90);
+            bird.rotation += (targetRotation - bird.rotation) * 0.15;
+
+            // Boundary collision
+            if (bird.y - bird.size / 2 < 0 || bird.y + bird.size / 2 > HEIGHT) {
+                die();
+            }
+
+            // Update walls
+            for (let i = walls.length - 1; i >= 0; i--) {
+                const wall = walls[i];
+                wall.x -= config.wallSpeed * dt;
+
+                // Score when passing wall
+                if (!wall.scored && wall.x + 60 < bird.x) {
+                    wall.scored = true;
+                    score++;
+                    scorePopScale = 1.5;
+                    
+                    if (score > highScores[selectedMode]) {
+                        highScores[selectedMode] = score;
+                    }
+                }
+
+                // Remove off-screen walls
+                if (wall.x < -100) {
+                    walls.splice(i, 1);
+                }
+
+                // Collision detection
+                const wallWidth = 80;
+                const birdRadius = bird.size / 2;
+
+                if (bird.x + birdRadius > wall.x && bird.x - birdRadius < wall.x + wallWidth) {
+                    // Check if bird hits top or bottom wall
+                    if (bird.y - birdRadius < wall.gapY || bird.y + birdRadius > wall.gapY + config.gapSize) {
+                        die();
+                    }
+                }
+            }
+
+            // Spawn new walls
+            if (walls.length < 4) {
+                const lastWall = walls[walls.length - 1];
+                if (lastWall && lastWall.x < WIDTH - config.wallSpacing) {
+                    spawnWall(WIDTH + 50);
+                }
+            }
+
+            // Update background
+            bgOffset -= config.wallSpeed * dt * 0.4;
+            if (bgOffset < -WIDTH) bgOffset = 0;
+
+            // Score pop animation
+            if (scorePopScale > 1) {
+                scorePopScale -= 0.03;
+                if (scorePopScale < 1) scorePopScale = 1;
+            }
+        }
+
+        // =====================================================
+        // DEATH HANDLING
+        // =====================================================
+
+        function die() {
+            if (gameState !== 'PLAYING') return;
+
+            gameState = 'DEAD';
+            deathTimer = 0;
+            
+            assets.bgm.pause();
+            assets.gameover.currentTime = 0;
+            assets.gameover.play().catch(() => {});
+
+            cameraShake = 12;
+            slowMotion = 0.3;
+        }
+
+        // =====================================================
+        // RENDERING
+        // =====================================================
+
+        function render() {
+            // Camera shake
+            ctx.save();
+            if (cameraShake > 0) {
+                const shakeX = (Math.random() - 0.5) * cameraShake;
+                const shakeY = (Math.random() - 0.5) * cameraShake;
+                ctx.translate(shakeX, shakeY);
+                cameraShake *= 0.9;
+                if (cameraShake < 0.1) cameraShake = 0;
+            }
+
+            // Background
+            ctx.fillStyle = '#4ec0ca';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            if (assets.clouds.complete) {
+                const cloudHeight = HEIGHT * 0.6;
+                const cloudWidth = WIDTH;
+                
+                ctx.drawImage(assets.clouds, bgOffset, 0, cloudWidth, cloudHeight);
+                ctx.drawImage(assets.clouds, bgOffset + cloudWidth, 0, cloudWidth, cloudHeight);
+            }
+
+            // Walls
+            for (const wall of walls) {
+                const wallWidth = 80;
+                
+                // Top wall
+                if (assets.wall1.complete) {
+                    ctx.drawImage(assets.wall1, wall.x, 0, wallWidth, wall.gapY);
+                } else {
+                    ctx.fillStyle = '#5d9c3f';
+                    ctx.fillRect(wall.x, 0, wallWidth, wall.gapY);
+                }
+
+                // Bottom wall
+                if (assets.wall2.complete) {
+                    const bottomY = wall.gapY + config.gapSize;
+                    const bottomHeight = HEIGHT - bottomY;
+                    ctx.drawImage(assets.wall2, wall.x, bottomY, wallWidth, bottomHeight);
+                } else {
+                    ctx.fillStyle = '#5d9c3f';
+                    ctx.fillRect(wall.x, wall.gapY + config.gapSize, wallWidth, HEIGHT - wall.gapY - config.gapSize);
+                }
+            }
+
+            // Bird shadow
+            if (gameState === 'PLAYING' || gameState === 'DEAD') {
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.beginPath();
+                ctx.ellipse(bird.x + 4, bird.y + bird.size * 0.6, bird.size * 0.5, bird.size * 0.2, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Bird
+            if (assets.bird.complete) {
+                ctx.save();
+                ctx.translate(bird.x, bird.y);
+                ctx.rotate(bird.rotation * Math.PI / 180);
+                ctx.drawImage(assets.bird, -bird.size / 2, -bird.size / 2, bird.size, bird.size);
+                ctx.restore();
+            }
+
+            // UI
+            renderUI();
+
+            ctx.restore();
+        }
+
+        // =====================================================
+        // UI RENDERING
+        // =====================================================
+
+        function renderUI() {
+            // Score
+            if (gameState === 'PLAYING' || gameState === 'DEAD') {
+                ctx.save();
+                ctx.translate(WIDTH / 2, 80);
+                ctx.scale(scorePopScale, scorePopScale);
+                
+                ctx.font = 'bold 60px Arial';
+                ctx.fillStyle = 'white';
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                ctx.lineWidth = 6;
+                ctx.textAlign = 'center';
+                ctx.strokeText(score, 0, 0);
+                ctx.fillText(score, 0, 0);
+                
+                ctx.restore();
+            }
+
+            // Ready state
+            if (gameState === 'READY') {
+                ctx.font = 'bold 48px Arial';
+                ctx.fillStyle = 'white';
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                ctx.lineWidth = 5;
+                ctx.textAlign = 'center';
+                
+                ctx.strokeText(config.displayName, WIDTH / 2, HEIGHT / 3);
+                ctx.fillText(config.displayName, WIDTH / 2, HEIGHT / 3);
+
+                ctx.font = '24px Arial';
+                ctx.strokeText('Click or Space to Start', WIDTH / 2, HEIGHT / 2);
+                ctx.fillText('Click or Space to Start', WIDTH / 2, HEIGHT / 2);
+            }
+
+            // Death state
+            if (gameState === 'DEAD') {
+                const alpha = Math.min(deathTimer / 500, 0.7);
+                ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+                ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+                if (deathTimer > 300) {
+                    ctx.font = 'bold 56px Arial';
+                    ctx.fillStyle = 'white';
+                    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+                    ctx.lineWidth = 6;
+                    ctx.textAlign = 'center';
+                    
+                    ctx.strokeText('GAME OVER', WIDTH / 2, HEIGHT / 2 - 80);
+                    ctx.fillText('GAME OVER', WIDTH / 2, HEIGHT / 2 - 80);
+
+                    ctx.font = '32px Arial';
+                    ctx.strokeText(`Score: ${score}`, WIDTH / 2, HEIGHT / 2 - 10);
+                    ctx.fillText(`Score: ${score}`, WIDTH / 2, HEIGHT / 2 - 10);
+
+                    ctx.font = '24px Arial';
+                    ctx.strokeText(`Best: ${highScores[selectedMode]}`, WIDTH / 2, HEIGHT / 2 + 30);
+                    ctx.fillText(`Best: ${highScores[selectedMode]}`, WIDTH / 2, HEIGHT / 2 + 30);
+
+                    if (deathTimer > 1000) {
+                        ctx.font = '20px Arial';
+                        const opacity = 0.5 + Math.sin(deathTimer / 200) * 0.3;
+                        ctx.fillStyle = `rgba(255,255,255,${opacity})`;
+                        ctx.fillText('Click to Restart', WIDTH / 2, HEIGHT / 2 + 90);
+                    }
+                }
+            }
+        }
+
+        // =====================================================
+        // GAME LOOP
+        // =====================================================
+
+        function gameLoop(currentTime) {
+            const deltaTime = (currentTime - lastTime) * slowMotion;
+            lastTime = currentTime;
+
+            const dt = Math.min(deltaTime / 16.67, 2); // Normalize to 60fps, cap at 2x
+
+            // Update
+            if (gameState === 'PLAYING') {
+                updatePhysics(dt);
+            }
+
+            if (gameState === 'DEAD') {
+                deathTimer += deltaTime;
+                if (slowMotion < 1) {
+                    slowMotion += 0.02;
+                    if (slowMotion > 1) slowMotion = 1;
+                }
+            }
+
+            // Render
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // =====================================================
+        // START
+        // =====================================================
+
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
