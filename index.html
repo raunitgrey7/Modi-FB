@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -17,7 +18,7 @@
             height: 100vh;
             overflow: hidden;
             font-family: 'Arial', sans-serif;
-            background: #4ec0ca;
+            background: #31bbc8;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -42,7 +43,7 @@
         #modeSelect h1 {
             font-size: 4rem;
             margin-bottom: 1rem;
-            text-shadow: 4px 4px 0 rgba(0,0,0,0.3);
+            text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.3);
             letter-spacing: 0.1em;
         }
 
@@ -61,7 +62,7 @@
         }
 
         .mode-btn {
-            background: rgba(255,255,255,0.15);
+            background: rgba(255, 255, 255, 0.15);
             border: 3px solid white;
             padding: 2rem 1.5rem;
             cursor: pointer;
@@ -70,14 +71,14 @@
         }
 
         .mode-btn:hover {
-            background: rgba(255,255,255,0.3);
+            background: rgba(255, 255, 255, 0.3);
             transform: scale(1.05);
         }
 
         .mode-btn h2 {
             font-size: 2rem;
             margin-bottom: 0.5rem;
-            text-shadow: 2px 2px 0 rgba(0,0,0,0.2);
+            text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.2);
         }
 
         .mode-btn .mode-subtitle {
@@ -101,15 +102,18 @@
                 grid-template-columns: 1fr;
                 gap: 1rem;
             }
+
             #modeSelect h1 {
                 font-size: 2.5rem;
             }
+
             .mode-btn h2 {
                 font-size: 1.5rem;
             }
         }
     </style>
 </head>
+
 <body>
     <div id="modeSelect">
         <h1>DRIFT</h1>
@@ -292,7 +296,7 @@
 
         function initGame() {
             gameState = 'READY';
-            
+
             const birdSizePixels = HEIGHT * config.birdSize;
             bird = {
                 x: WIDTH * 0.25,
@@ -339,9 +343,9 @@
             if (gameState === 'READY') {
                 gameState = 'PLAYING';
                 bird.vy = config.jumpForce;
-                
+
                 if (!audioStarted) {
-                    assets.bgm.play().catch(() => {});
+                    assets.bgm.play().catch(() => { });
                     audioStarted = true;
                 }
             } else if (gameState === 'PLAYING') {
@@ -349,7 +353,7 @@
             } else if (gameState === 'DEAD' && deathTimer > 1000) {
                 // Restart
                 assets.bgm.currentTime = 0;
-                assets.bgm.play().catch(() => {});
+                assets.bgm.play().catch(() => { });
                 initGame();
             }
         }
@@ -403,7 +407,7 @@
                     wall.scored = true;
                     score++;
                     scorePopScale = 1.5;
-                    
+
                     if (score > highScores[selectedMode]) {
                         highScores[selectedMode] = score;
                     }
@@ -454,10 +458,10 @@
 
             gameState = 'DEAD';
             deathTimer = 0;
-            
+
             assets.bgm.pause();
             assets.gameover.currentTime = 0;
-            assets.gameover.play().catch(() => {});
+            assets.gameover.play().catch(() => { });
 
             cameraShake = 12;
             slowMotion = 0.3;
@@ -483,17 +487,23 @@
             ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
             if (assets.clouds.complete) {
-                const cloudHeight = HEIGHT * 0.6;
+                // 1. Set height to the full canvas HEIGHT
+                const cloudHeight = HEIGHT;
+
+                // 2. Maintain aspect ratio for width, or stretch it to WIDTH
                 const cloudWidth = WIDTH;
-                
+
+                // 3. Draw multiple tiles to ensure no gaps during movement
+                // We draw three versions to cover the scroll loop seamlessly
                 ctx.drawImage(assets.clouds, bgOffset, 0, cloudWidth, cloudHeight);
                 ctx.drawImage(assets.clouds, bgOffset + cloudWidth, 0, cloudWidth, cloudHeight);
+                ctx.drawImage(assets.clouds, bgOffset - cloudWidth, 0, cloudWidth, cloudHeight);
             }
 
             // Walls
             for (const wall of walls) {
                 const wallWidth = 80;
-                
+
                 // Top wall
                 if (assets.wall1.complete) {
                     ctx.drawImage(assets.wall1, wall.x, 0, wallWidth, wall.gapY);
@@ -546,7 +556,7 @@
                 ctx.save();
                 ctx.translate(WIDTH / 2, 80);
                 ctx.scale(scorePopScale, scorePopScale);
-                
+
                 ctx.font = 'bold 60px Arial';
                 ctx.fillStyle = 'white';
                 ctx.strokeStyle = 'rgba(0,0,0,0.3)';
@@ -554,7 +564,7 @@
                 ctx.textAlign = 'center';
                 ctx.strokeText(score, 0, 0);
                 ctx.fillText(score, 0, 0);
-                
+
                 ctx.restore();
             }
 
@@ -565,7 +575,7 @@
                 ctx.strokeStyle = 'rgba(0,0,0,0.3)';
                 ctx.lineWidth = 5;
                 ctx.textAlign = 'center';
-                
+
                 ctx.strokeText(config.displayName, WIDTH / 2, HEIGHT / 3);
                 ctx.fillText(config.displayName, WIDTH / 2, HEIGHT / 3);
 
@@ -586,7 +596,7 @@
                     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
                     ctx.lineWidth = 6;
                     ctx.textAlign = 'center';
-                    
+
                     ctx.strokeText('GAME OVER', WIDTH / 2, HEIGHT / 2 - 80);
                     ctx.fillText('GAME OVER', WIDTH / 2, HEIGHT / 2 - 80);
 
@@ -644,4 +654,5 @@
         requestAnimationFrame(gameLoop);
     </script>
 </body>
+
 </html>
